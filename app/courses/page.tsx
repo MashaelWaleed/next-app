@@ -12,7 +12,7 @@ import Image from "next/image"
 import { Badge } from "@/components/ui/badge"
 import { Show, SignedIn, SignedOut, SignInButton } from "@clerk/nextjs"
 import { Button } from "@/components/ui/button"
-// import PurchaseButton from "@/components/PurchaseButton"
+import PurchaseButton from "@/components/ui/PurchaseButton"
 
 const page = async () => {
   const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!)
@@ -48,7 +48,7 @@ const page = async () => {
               </Badge>
               <Show when="signed-in">
                 purchase
-                {/* <PurchaseButton courseId={course._id} /> */}
+                <PurchaseButton courseId={course._id} />
               </Show>
               <Show when="signed-out">
                 <SignInButton mode="modal">

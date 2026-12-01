@@ -13,7 +13,7 @@ import { Show, SignedIn, SignedOut, SignInButton } from "@clerk/nextjs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ArrowRight } from "lucide-react"
-// import PurchaseButton from "@/components/PurchaseButton"
+import PurchaseButton from "@/components/ui/PurchaseButton"
 
 export default async function Home() {
   const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!)
@@ -56,9 +56,9 @@ export default async function Home() {
                   ${course.price.toFixed(2)}
                 </Badge>
 
-                {/* <Show when="signed-in">
+                <Show when="signed-in">
                   <PurchaseButton courseId={course._id} />
-                </Show> */}
+                </Show>
 
                 <Show when="signed-out">
                   <SignInButton mode="modal">
