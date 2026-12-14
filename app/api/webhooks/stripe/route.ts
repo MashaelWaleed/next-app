@@ -36,15 +36,29 @@ export async function POST(req: Request) {
         await handleCheckoutSessionCompleted(
           event.data.object as Stripe.Checkout.Session
         )
+
+        // Pro subscriptions are handled by customer.subscription.created / updated
+        if (event.data.object.mode === "subscription") {
+          break
+        }
+
+        const courseId = event.data.object.metadata?.courseId
+        if (!courseId) {
+          return new Response("Missing courseId metadata", { status: 400 })
+        }
         break
+
       case "customer.subscription.created":
-        // case "customer.subscription.updated":
-        // 	await handleSubscriptionUpsert(event.data.object as Stripe.Subscription, event.type);
-        // 	break;
-        //   case "customer.subscription.deleted":
-        //     await handleSubscriptionDeleted(
-        //       event.data.object as Stripe.Subscription
-        //     )
+      case "customer.subscription.updated":
+        await handleSubscriptionUpsert(
+          event.data.object as Stripe.Subscription,
+          event.type
+        )
+        break
+        // case "customer.subscription.deleted":
+        //   await handleSubscriptionDeleted(
+        //     event.data.object as Stripe.Subscription
+        //   )
         break
       default:
         console.log(`Unhandled event type: ${event.type}`)
@@ -104,51 +118,67 @@ async function handleCheckoutSessionCompleted(
   }
 }
 
-// async function handleSubscriptionUpsert(subscription: Stripe.Subscription, eventType: string) {
-// 	if (subscription.status !== "active" || !subscription.latest_invoice) {
-// 		console.log(`Skipping subscription ${subscription.id} - Status: ${subscription.status}`);
-// 		return;
-// 	}
+async function handleSubscriptionUpsert(
+  subscription: Stripe.Subscription,
+  eventType: string
+) {
+  if (subscription.status !== "active" || !subscription.latest_invoice) {
+    console.log(
+      `Skipping subscription ${subscription.id} - Status: ${subscription.status}`
+    )
+    return
+  }
 
-// 	const stripeCustomerId = subscription.customer as string;
-// 	const user = await convex.query(api.users.getUserByStripeCustomerId, { stripeCustomerId });
+  const stripeCustomerId = subscription.customer as string
+  const user = await convex.query(api.users.getUserByStripeCustomerId, {
+    stripeCustomerId,
+  })
 
-// 	if (!user) {
-// 		throw new Error(`User not found for stripe customer id: ${stripeCustomerId}`);
-// 	}
+  if (!user) {
+    throw new Error(
+      `User not found for stripe customer id: ${stripeCustomerId}`
+    )
+  }
 
-// 	try {
-// 		await convex.mutation(api.subscriptions.upsertSubscription, {
-// 			userId: user._id,
-// 			stripeSubscriptionId: subscription.id,
-// 			status: subscription.status,
-// 			planType: subscription.items.data[0].plan.interval as "month" | "year",
-// 			currentPeriodStart: subscription.current_period_start,
-// 			currentPeriodEnd: subscription.current_period_end,
-// 			cancelAtPeriodEnd: subscription.cancel_at_period_end,
-// 		});
-// 		console.log(`Successfully processed ${eventType} for subscription ${subscription.id}`);
+  try {
+    const item = subscription.items.data[0]
+    await convex.mutation(api.subscriptions.upsertSubscription, {
+      userId: user._id,
+      stripeSubscriptionId: subscription.id,
+      status: subscription.status,
+      planType: (item?.price.recurring?.interval ?? "month") as
+        "month" | "year",
+      currentPeriodStart: item.current_period_start,
+      currentPeriodEnd: item.current_period_end,
+      cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    })
+    console.log(
+      `Successfully processed ${eventType} for subscription ${subscription.id}`
+    )
 
-// 		const isCreation = eventType === "customer.subscription.created";
+    const isCreation = eventType === "customer.subscription.created"
 
-// 		if (isCreation && process.env.NODE_ENV === "development") {
-// 			await resend.emails.send({
-// 				from: "MasterClass <onboarding@resend.dev>",
-// 				to: user.email,
-// 				subject: "Welcome to MasterClass Pro!",
-// 				react: ProPlanActivatedEmail({
-// 					name: user.name,
-// 					planType: subscription.items.data[0].plan.interval,
-// 					currentPeriodStart: subscription.current_period_start,
-// 					currentPeriodEnd: subscription.current_period_end,
-// 					url: process.env.NEXT_PUBLIC_APP_URL!,
-// 				}),
-// 			});
-// 		}
-// 	} catch (error) {
-// 		console.error(`Error processing ${eventType} for subscription ${subscription.id}:`, error);
-// 	}
-// }
+    // if (isCreation && process.env.NODE_ENV === "development") {
+    //   await resend.emails.send({
+    //     from: "MasterClass <onboarding@resend.dev>",
+    //     to: user.email,
+    //     subject: "Welcome to MasterClass Pro!",
+    //     react: ProPlanActivatedEmail({
+    //       name: user.name,
+    //       planType: subscription.items.data[0].plan.interval,
+    //       currentPeriodStart: subscription.current_period_start,
+    //       currentPeriodEnd: subscription.current_period_end,
+    //       url: process.env.NEXT_PUBLIC_APP_URL!,
+    //     }),
+    //   })
+    // }
+  } catch (error) {
+    console.error(
+      `Error processing ${eventType} for subscription ${subscription.id}:`,
+      error
+    )
+  }
+}
 
 // async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
 //   try {

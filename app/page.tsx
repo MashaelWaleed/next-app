@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/card"
 import Link from "next/link"
 import Image from "next/image"
-import { Show, SignedIn, SignedOut, SignInButton } from "@clerk/nextjs"
+import { Show, SignInButton } from "@clerk/nextjs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ArrowRight } from "lucide-react"
